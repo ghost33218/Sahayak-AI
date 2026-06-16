@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: SahayakAI API - Offline-first AI assistant for rural India
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: conversations
+    description: Chat conversation management
+  - name: messages
+    description: Chat messages within conversations
+  - name: ai
+    description: AI inference endpoints
 paths:
   /healthz:
     get:
@@ -24,6 +30,171 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /conversations:
+    get:
+      operationId: listConversations
+      tags: [conversations]
+      summary: List all conversations
+      parameters:
+        - name: persona
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [farmer, asha_worker, teacher]
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+    post:
+      operationId: createConversation
+      tags: [conversations]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+
+  /conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [conversations]
+      summary: Get a conversation with its messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationWithMessages"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteConversation
+      tags: [conversations]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /conversations/{id}/messages:
+    get:
+      operationId: getMessages
+      tags: [messages]
+      summary: Get messages for a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: addMessage
+      tags: [messages]
+      summary: Add a message to a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "201":
+          description: Created message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /ai/chat:
+    post:
+      operationId: aiChat
+      tags: [ai]
+      summary: Send a message to AI and get a response (online mode via Groq)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiChatInput"
+      responses:
+        "200":
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiReply"
+        "503":
+          description: AI service unavailable
+
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      tags: [ai]
+      summary: Get AI service status (online/offline mode)
+      responses:
+        "200":
+          description: AI status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiStatus"
+
+  /stats/overview:
+    get:
+      operationId: getStatsOverview
+      tags: [conversations]
+      summary: Get usage statistics overview
+      responses:
+        "200":
+          description: Usage stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsOverview"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +205,155 @@ components:
       required:
         - status
 
+    Conversation:
+      type: object
+      required: [id, persona, title, createdAt, updatedAt, messageCount]
+      properties:
+        id:
+          type: integer
+        persona:
+          type: string
+          enum: [farmer, asha_worker, teacher]
+        title:
+          type: string
+        language:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+
+    ConversationInput:
+      type: object
+      required: [persona]
+      properties:
+        persona:
+          type: string
+          enum: [farmer, asha_worker, teacher]
+        title:
+          type: string
+        language:
+          type: string
+          enum: [hindi, english, marathi, bhojpuri]
+
+    ConversationWithMessages:
+      type: object
+      required: [id, persona, title, createdAt, updatedAt, messages]
+      properties:
+        id:
+          type: integer
+        persona:
+          type: string
+          enum: [farmer, asha_worker, teacher]
+        title:
+          type: string
+        language:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+
+    Message:
+      type: object
+      required: [id, conversationId, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    MessageInput:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+
+    AiChatInput:
+      type: object
+      required: [message, persona]
+      properties:
+        message:
+          type: string
+        persona:
+          type: string
+          enum: [farmer, asha_worker, teacher]
+        conversationId:
+          type: ["integer", "null"]
+        language:
+          type: string
+          enum: [hindi, english, marathi, bhojpuri]
+        history:
+          type: array
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: string
+
+    AiReply:
+      type: object
+      required: [response, mode]
+      properties:
+        response:
+          type: string
+        mode:
+          type: string
+          enum: [online, offline]
+        conversationId:
+          type: ["integer", "null"]
+
+    AiStatus:
+      type: object
+      required: [online, model, groqAvailable]
+      properties:
+        online:
+          type: boolean
+        model:
+          type: string
+        groqAvailable:
+          type: boolean
+
+    StatsOverview:
+      type: object
+      required: [totalConversations, totalMessages, byPersona]
+      properties:
+        totalConversations:
+          type: integer
+        totalMessages:
+          type: integer
+        byPersona:
+          type: object
+          properties:
+            farmer:
+              type: integer
+            asha_worker:
+              type: integer
+            teacher:
+              type: integer

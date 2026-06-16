@@ -1,0 +1,2 @@
+- [OpenAPI body naming](openapi-body-naming.md) — body schema component names must NOT match `<OperationIdPascal>Body` or TS2308 collisions occur after codegen.
+- [Stale lib declarations](stale-lib-declarations.md) — after changing lib/db schema, run `pnpm run typecheck:libs` before artifact typechecks or exports won't be found.
